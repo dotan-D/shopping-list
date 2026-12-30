@@ -25,3 +25,6 @@
 .frequent-product.chosen { background: #e9efdf; border-color: #cddbbd; }
 .frequent-product[aria-disabled=true] { cursor: default; }
 .frequent-product:disabled { opacity: .65; }
+.quick-category { font: inherit; font-size: 11px; max-width: 145px; min-height: 44px; border: 0; background: transparent; color: var(--green); border-radius: 6px; }
+.quick-category:focus-visible { outline: 3px solid #aa9449; outline-offset: 2px; }
+.quick-chip:has(.quick-category) { flex-wrap: wrap; }

@@ -19,7 +19,7 @@ test('Hebrew quick entry recognizes framed requests, conjunctions and longest pr
 test('quick entry keeps unknown descriptions intact rather than guessing partial products', () => {
   const result = parse('תה מיוחד, מוצר מהבית וחלב', products);
   assert.deepEqual(result.map(product => product.name), ['תה מיוחד', 'מוצר מהבית', 'חלב']);
-  assert.equal(result[0].category, 'other'); assert.equal(result[0].known, false);
+  assert.equal(result[0].category, 'drinks'); assert.equal(result[0].known, false);
   assert.equal(result[2].category, 'dairy'); assert.equal(result[2].known, true);
 });
 test('quick entry deduplicates and handles empty requests, quantities and non-word catalog names', () => {
@@ -32,7 +32,47 @@ test('quick entry deduplicates and handles empty requests, quantities and non-wo
 test('quick entry respects hidden products and recognizes new shared custom products', () => {
   const visible = products.filter(product => product.name !== 'חלב');
   const result = parse('חלב', visible);
-  assert.equal(result[0].known, false); assert.equal(result[0].category, 'other');
+  assert.equal(result[0].name, 'חלב'); assert.equal(result[0].known, false); assert.equal(result[0].category, 'dairy');
   assert.equal(parse('המוצר שלנו', [...visible, { name: 'המוצר שלנו', category: 'dairy' }])[0].known, true);
   assert.equal(parse(Array.from({ length: 21 }, (_, index) => `חדש ${index}`).join(','), products).length, 21);
+});
+
+test('splits real shopping phrases without punctuation and preserves multiword products', () => {
+  assert.deepEqual(names('חסה תפוח אדמה קישוא כרוב בננות ענבים שרי'), ['חסה', 'תפוחי אדמה', 'קישוא', 'כרוב', 'בננות', 'ענבים', 'שרי']);
+  assert.deepEqual(names('דבש נייר סופג ספרי שמן'), ['דבש', 'נייר סופג', 'תרסיס שמן']);
+  assert.deepEqual(names('חסר לי חלב לחם ביצים וגם שקיות זבל בבקשה'), ['חלב', 'לחם', 'ביצים', 'שקיות אשפה']);
+});
+
+test('corrects missing, extra, substituted and transposed letters conservatively', () => {
+  assert.deepEqual(names('מלפפונם ביצם עגבניותת פטרוזילה גבנה צהובה'), ['מלפפונים', 'ביצים', 'עגבניות', 'פטרוזיליה', 'גבינה צהובה']);
+  assert.deepEqual(names('מלפופנים'), ['מלפפונים']);
+  assert.deepEqual(names('גבינה צהובב'), ['גבינה צהובה']);
+  assert.equal(parse('ביצם', products)[0].corrected, true);
+  const ambiguous = [{ name: 'תמרים', category: 'produce', frequency: 100 }, { name: 'שמרים', category: 'baking', frequency: 1 }];
+  assert.deepEqual(parse('גמרים', ambiguous), [{ name: 'גמרים', category: 'other', known: false }]);
+  assert.deepEqual(names('שאי ירוק'), ['שאי ירוק']);
+});
+
+test('keeps compound product meanings and assigns new phrases to their categories', () => {
+  const result = parse('מיץ פטל חלב שקדים שניצל תירס קפוא', products);
+  assert.deepEqual(result.map(({ name, category }) => ({ name, category })), [
+    { name: 'מיץ פטל', category: 'drinks' }, { name: 'חלב שקדים', category: 'dairy' }, { name: 'שניצל תירס קפוא', category: 'frozen' }
+  ]);
+  assert.deepEqual(names('חלב ביצם גבנה צהובה פטרוזילה שנציל קפוא מיץ פתל'), ['חלב', 'ביצים', 'גבינה צהובה', 'פטרוזיליה', 'שניצל קפוא', 'מיץ פטל']);
+  assert.deepEqual(parse('כוסות סגולות, שמפו טיפולי, אגסים, יוגורט טבעי', products).map(p => p.category), ['home', 'care', 'produce', 'dairy']);
+  assert.deepEqual(parse('חלב גזר אורז שניצל קפוא', products).map(p => p.category), ['dairy', 'produce', 'pantry', 'frozen']);
+});
+
+test('retains unknown qualifiers, recognizes nearby products and deduplicates corrections', () => {
+  assert.deepEqual(names('תה מיוחד חלב'), ['תה מיוחד', 'חלב']);
+  assert.deepEqual(names('מוצר מהבית וחלב'), ['מוצר מהבית', 'חלב']);
+  assert.deepEqual(names('פטרוזילה פטרוזיליה, ביצם וביצים'), ['פטרוזיליה', 'ביצים']);
+  const custom = [...products, { name: 'מיץ פטל', category: 'drinks' }, { name: 'מעדן קש', category: 'dairy' }];
+  assert.deepEqual(parse('מעדן קש מיץ פטל', custom).map(p => [p.name, p.category, p.known]), [['מעדן קש', 'dairy', true], ['מיץ פטל', 'drinks', true]]);
+});
+
+test('an exact single catalog product stays intact', () => {
+  for (const product of products) {
+    assert.deepEqual(names(product.name), [product.name], product.name);
+  }
 });

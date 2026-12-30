@@ -514,7 +514,7 @@ function updateQuickControls() {
   document.querySelector('#quick-add').disabled = writing || listening || !sharedReady || !navigator.onLine || quickCandidates.length === 0 || quickCandidates.length > 20;
   document.querySelector('#voice-button').disabled = writing;
   document.querySelector('#quick-input').disabled = writing || listening;
-  document.querySelectorAll('.quick-remove').forEach(button => { button.disabled = writing || listening; });
+  document.querySelectorAll('.quick-remove, .quick-category').forEach(control => { control.disabled = writing || listening; });
 }
 function renderQuickPreview() {
   document.querySelector('#quick-preview').hidden = quickCandidates.length === 0;
@@ -523,7 +523,18 @@ function renderQuickPreview() {
   for (const product of quickCandidates) {
     const chip = document.createElement('div'); chip.className = 'quick-chip';
     const name = document.createElement('span'); name.textContent = product.name;
-    const category = document.createElement('small'); category.textContent = product.known ? byId.get(product.category).name : 'חדש · אחר';
+    const category = document.createElement(product.known ? 'small' : 'select');
+    if (product.known) category.textContent = `${product.corrected ? 'תיקון כתיב · ' : ''}${byId.get(product.category)?.name || 'אחר'}`;
+    else {
+      category.className = 'quick-category';
+      category.setAttribute('aria-label', `קטגוריה עבור ${product.name}`);
+      for (const choice of categories) {
+        const option = document.createElement('option'); option.value = choice.id; option.textContent = choice.name;
+        category.append(option);
+      }
+      category.value = product.category;
+      category.addEventListener('change', () => { product.category = category.value; });
+    }
     const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'quick-remove'; remove.textContent = '×';
     remove.setAttribute('aria-label', `הסרת ${product.name} מההוספה המהירה`);
     remove.addEventListener('click', () => {
@@ -546,7 +557,7 @@ document.querySelector('#quick-form').addEventListener('submit', async event => 
   const success = await mutate(async () => {
     for (const candidate of pending) {
       const known = productByName.get(normalize(candidate.name));
-      const data = await request('POST', { name: known?.name || candidate.name, category: known?.category || 'other', remember: !known });
+      const data = await request('POST', { name: known?.name || candidate.name, category: known?.category || candidate.category || 'other', remember: !known });
       const [item] = parseItems([data.item]);
       if (data.catalogProduct) applyCatalogProduct(data.catalogProduct);
       items = items.filter(existing => normalize(existing.name) !== normalize(item.name)); items.push(item);
